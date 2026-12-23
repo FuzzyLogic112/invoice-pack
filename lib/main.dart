@@ -30,47 +30,49 @@ class InvoicePackApp extends StatelessWidget {
       // 无衬线大标题、胶囊按钮与分段式导航。
       theme: ThemeData(
         useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFFF2F2F7),
+        scaffoldBackgroundColor: const Color(0xFFEAF1F7),
         colorScheme: const ColorScheme.light(
-          primary: Color(0xFF007AFF),
+          primary: Color(0xFF3E7CB1),
           onPrimary: Colors.white,
-          secondary: Color(0xFF007AFF),
-          surface: Colors.white,
-          onSurface: Color(0xFF1C1C1E),
-          onSurfaceVariant: Color(0xFF8E8E93),
-          outline: Color(0xFFE5E5EA),
-          primaryContainer: Color(0xFFE8F1FE),
-          onPrimaryContainer: Color(0xFF007AFF),
+          secondary: Color(0xFF3E7CB1),
+          surface: Color(0xB3FFFFFF),
+          onSurface: Color(0xFF22303C),
+          onSurfaceVariant: Color(0xFF7C8FA3),
+          outline: Color(0xCCFFFFFF),
+          primaryContainer: Color(0xFFDCEBF6),
+          onPrimaryContainer: Color(0xFF3E7CB1),
         ),
         fontFamilyFallback: const [
           '-apple-system', 'SF Pro Text', 'PingFang SC',
           'Microsoft YaHei', 'sans-serif'
         ],
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFF2F2F7),
-          foregroundColor: Color(0xFF1C1C1E),
+          backgroundColor: Colors.transparent,
+          foregroundColor: Color(0xFF22303C),
           elevation: 0,
           scrolledUnderElevation: 0,
           titleTextStyle: TextStyle(
-            color: Color(0xFF1C1C1E),
+            color: Color(0xFF22303C),
             fontSize: 28,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.4,
+            fontFamilyFallback: ['PingFang SC', 'Microsoft YaHei', 'sans-serif'],
           ),
         ),
         cardTheme: CardThemeData(
           elevation: 0,
-          color: Colors.white,
+          color: const Color(0xA6FFFFFF),
           margin: const EdgeInsets.only(bottom: 10),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: Color(0xCCFFFFFF)),
           ),
         ),
         dividerTheme:
             const DividerThemeData(color: Color(0xFFE5E5EA), thickness: 0.5),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF007AFF),
+            backgroundColor: const Color(0xFF3E7CB1),
             foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12)),
@@ -81,17 +83,17 @@ class InvoicePackApp extends StatelessWidget {
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFF007AFF),
-            backgroundColor: Colors.white,
-            side: BorderSide.none,
+            foregroundColor: const Color(0xFF3E7CB1),
+            backgroundColor: const Color(0xA6FFFFFF),
+            side: const BorderSide(color: Color(0xCCFFFFFF)),
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12)),
             minimumSize: const Size(0, 48),
           ),
         ),
         navigationBarTheme: const NavigationBarThemeData(
-          backgroundColor: Color(0xF2FFFFFF),
-          indicatorColor: Color(0xFFE8F1FE),
+          backgroundColor: Color(0xCCF4F8FC),
+          indicatorColor: Color(0xFFDCEBF6),
           elevation: 0,
           labelTextStyle: WidgetStatePropertyAll(
               TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
@@ -100,28 +102,28 @@ class InvoicePackApp extends StatelessWidget {
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(999)),
           side: BorderSide.none,
-          backgroundColor: const Color(0xFFE9E9EE),
-          selectedColor: const Color(0xFF007AFF),
+          backgroundColor: const Color(0x8CFFFFFF),
+          selectedColor: const Color(0xFF3E7CB1),
           labelStyle: const TextStyle(fontSize: 14),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: const Color(0xFFE9E9EE),
+          fillColor: const Color(0x8CFFFFFF),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide.none,
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFF007AFF), width: 1.5),
+            borderSide: const BorderSide(color: Color(0xFF3E7CB1), width: 1.5),
           ),
         ),
         switchTheme: SwitchThemeData(
           thumbColor: const WidgetStatePropertyAll(Colors.white),
           trackColor: WidgetStateProperty.resolveWith((states) =>
               states.contains(WidgetState.selected)
-                  ? const Color(0xFF34C759)
-                  : const Color(0xFFE9E9EE)),
+                  ? const Color(0xFF5FA8A0)
+                  : const Color(0xFFD7E3EE)),
         ),
       ),
       home: const HomePage(),
@@ -519,13 +521,53 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-      body: IndexedStack(
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFFDCE9F4),
+              Color(0xFFF2F7FB),
+              Color(0xFFE2EDF6),
+              Color(0xFFF7FAFC),
+            ],
+            stops: [0.0, 0.38, 0.72, 1.0],
+          ),
+        ),
+        child: Stack(children: [
+          Positioned(
+            top: -120, right: -80,
+            child: Container(
+              width: 340, height: 340,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(colors: [
+                  Color(0x99FFFFFF), Color(0x00FFFFFF),
+                ]),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: 60, left: -140,
+            child: Container(
+              width: 420, height: 420,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(colors: [
+                  Color(0x66B9D4EA), Color(0x00B9D4EA),
+                ]),
+              ),
+            ),
+          ),
+          IndexedStack(
         index: tab,
         children: [
           _walletTab(dupNumbers, unused),
           _packTab(),
           _packListTab(selected),
-        ],
+          ]),
+        ]),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
@@ -551,7 +593,7 @@ class _HomePageState extends State<HomePage> {
       child: Row(children: [
         Text(en,
             style: const TextStyle(
-              color: Color(0xFF007AFF),
+              color: Color(0xFF3E7CB1),
               fontWeight: FontWeight.w600,
               fontSize: 17,
               
@@ -576,10 +618,10 @@ class _HomePageState extends State<HomePage> {
                   letterSpacing: 2,
                   fontWeight: i == current ? FontWeight.w600 : FontWeight.w400,
                   color: i == current
-                      ? const Color(0xFF007AFF)
+                      ? const Color(0xFF3E7CB1)
                       : i < current
-                          ? const Color(0xFF1C1C1E)
-                          : const Color(0xFFAEAEB2),
+                          ? const Color(0xFF22303C)
+                          : const Color(0xFFA9BCCB),
                 )),
             if (i < stages.length - 1)
               const Expanded(
@@ -615,7 +657,7 @@ class _HomePageState extends State<HomePage> {
         for (final inv in invoices)
           Card(
             child: ListTile(
-              leading: CircleAvatar(backgroundColor: const Color(0xFFE8F1FE), foregroundColor: const Color(0xFF007AFF), child: Text(inv.category.characters.first)),
+              leading: CircleAvatar(backgroundColor: const Color(0xFFDCEBF6), foregroundColor: const Color(0xFF3E7CB1), child: Text(inv.category.characters.first)),
               title: Text(
                   '${inv.seller.isEmpty ? '未填销售方' : inv.seller} · ${fmtYuan(inv.amountCents)}'),
               subtitle: Text([

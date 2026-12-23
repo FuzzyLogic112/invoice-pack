@@ -32,7 +32,7 @@ test/           单元测试
 android/ ios/ windows/ macos/ linux/ web/   各平台工程
 ```
 
-UI 采用 Apple HIG 风格：iOS 分组背景、白色圆角卡片、系统蓝强调、无衬线大标题。
+UI 采用 Apple HIG 结构 + 冰雾配色：冰蓝渐变底、半透明磨砂卡片、雾蓝强调。
 
 ## 边界
 
