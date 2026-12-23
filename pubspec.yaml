@@ -1,0 +1,29 @@
+name: invoice_pack
+description: "凑票夹：发票报销凑票整理，多端离线运行，不接 AI、数据不出设备"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  file_picker: ^10.3.3
+  shared_preferences: ^2.5.3
+  pdfrx: ^2.2.24
+  pdf: ^3.11.3
+  printing: ^5.14.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+
+dependency_overrides:
+  archive: 3.6.1
+  image: 4.5.4
