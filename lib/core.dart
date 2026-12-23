@@ -118,7 +118,10 @@ ParsedInvoice parseInvoiceText(String raw) {
     RegExp(r'开票日期\s*:?\s*(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日'),
     RegExp(r'开票日期\s*:?\s*(\d{4})[-/](\d{1,2})[-/](\d{1,2})'),
   ]);
-  if (dateStr != null) {
+  final compact = RegExp(r'开票日期\s*:?\s*(\d{4})(\d{2})(\d{2})').firstMatch(text);
+  if (compact != null) {
+    p.date = '${compact.group(1)}-${compact.group(2)}-${compact.group(3)}';
+  } else if (dateStr != null) {
     final m = RegExp(r'(\d{4})\D+(\d{1,2})\D+(\d{1,2})').firstMatch(
         RegExp(r'开票日期\s*:?\s*([0-9年月日\-/ ]+)').firstMatch(text)?.group(1) ?? '');
     if (m != null) {
