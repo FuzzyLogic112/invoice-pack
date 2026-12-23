@@ -9,6 +9,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core.dart';
+import 'ocr/ocr.dart';
 
 const categories = ['差旅', '住宿', '餐饮', '交通', '办公', '其他'];
 
@@ -281,6 +282,55 @@ class _HomePageState extends State<HomePage> {
     return count;
   }
 
+
+  Future<void> _importImages() async {
+    final result = await FilePicker.platform.pickFiles(
+      allowMultiple: true,
+      type: FileType.image,
+      withData: true,
+    );
+    if (result == null) return;
+    if (!ocrSupported) {
+      _toast('OCR 识别在 Android/iOS 上可用；当前平台请粘贴发票文本或导入 PDF');
+      return;
+    }
+    var added = 0, failed = 0;
+    for (final file in result.files) {
+      try {
+        final text = await recognizeImageText(file.bytes!, file.name);
+        if (text == null || text.trim().isEmpty) {
+          failed++;
+          continue;
+        }
+        final parsed = parseInvoiceText(text);
+        invoices.insert(
+            0,
+            Invoice(
+              id: _newId,
+              number: parsed.number,
+              code: parsed.code,
+              date: parsed.date,
+              seller: parsed.seller,
+              buyer: parsed.buyer,
+              amountCents: parsed.amountCents,
+              taxCents: parsed.taxCents,
+              category: guessCategory('${parsed.seller} $text'),
+              source: 'OCR拍照/截图',
+              fileName: file.name,
+              note: parsed.missing.isEmpty
+                  ? 'OCR 识别，请核对'
+                  : 'OCR 识别待补：${parsed.missing.join('、')}',
+            ));
+        added++;
+      } catch (_) {
+        failed++;
+      }
+    }
+    setState(() {});
+    _save();
+    _toast('OCR 识别添加 $added 张${failed > 0 ? '，$failed 张未识别出文字' : ''}');
+  }
+
   Future<void> _pasteInvoice() async {
     final controller = TextEditingController();
     final ok = await showDialog<bool>(
@@ -505,6 +555,11 @@ class _HomePageState extends State<HomePage> {
         title: const Text('凑票夹'),
         actions: [
           IconButton(
+            tooltip: '拍照/截图 OCR 识别',
+            icon: const Icon(Icons.document_scanner_outlined),
+            onPressed: _importImages,
+          ),
+          IconButton(
             tooltip: '粘贴发票文本',
             icon: const Icon(Icons.content_paste),
             onPressed: _pasteInvoice,
@@ -566,6 +621,7 @@ class _HomePageState extends State<HomePage> {
           _walletTab(dupNumbers, unused),
           _packTab(),
           _packListTab(selected),
+          _statsTab(),
           ]),
         ]),
       ),
@@ -581,6 +637,8 @@ class _HomePageState extends State<HomePage> {
           NavigationDestination(
               icon: const Icon(Icons.folder_outlined),
               label: '报销包 (${selected.length})'),
+          const NavigationDestination(
+              icon: Icon(Icons.bar_chart_outlined), label: '统计'),
         ],
       ),
     );
@@ -780,6 +838,84 @@ class _HomePageState extends State<HomePage> {
         ],
       ],
     );
+  }
+
+
+  Widget _statsTab() {
+    final stats = computeStats(invoices);
+    final maxCat = stats.byCategory.values.fold(0, (a, b) => a > b ? a : b);
+    final months = stats.byMonth.entries.toList()
+      ..sort((a, b) => b.key.compareTo(a.key));
+    final maxMonth = stats.byMonth.values.fold(0, (a, b) => a > b ? a : b);
+    Widget bar(String label, int cents, int max) {
+      final ratio = max == 0 ? 0.0 : cents / max;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text(label),
+            Text(fmtYuan(cents),
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+          ]),
+          const SizedBox(height: 4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: ratio,
+              minHeight: 8,
+              backgroundColor: const Color(0x8CFFFFFF),
+              color: const Color(0xFF3E7CB1),
+            ),
+          ),
+        ]),
+      );
+    }
+
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      _eyebrow('Statistics', '统计'),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('全部发票 ${stats.count} 张 · ${fmtYuan(stats.totalCents)}',
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Text(
+                '未报销 ${stats.byStatusCount[InvoiceStatus.unused] ?? 0} 张 ${fmtYuan(stats.byStatusCents[InvoiceStatus.unused] ?? 0)}'),
+            Text(
+                '已选入报销包 ${stats.byStatusCount[InvoiceStatus.selected] ?? 0} 张 ${fmtYuan(stats.byStatusCents[InvoiceStatus.selected] ?? 0)}'),
+            Text(
+                '已报销 ${stats.byStatusCount[InvoiceStatus.reimbursed] ?? 0} 张 ${fmtYuan(stats.byStatusCents[InvoiceStatus.reimbursed] ?? 0)}'),
+            if (stats.duplicateCount > 0)
+              Text('重复发票号码 ${stats.duplicateCount} 组，谨防重复报销',
+                  style: const TextStyle(color: Color(0xFFB3261E))),
+          ]),
+        ),
+      ),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('按类别',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            for (final c in categories)
+              if ((stats.byCategory[c] ?? 0) > 0)
+                bar(c, stats.byCategory[c]!, maxCat),
+          ]),
+        ),
+      ),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('按月份',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            for (final e in months) bar(e.key, e.value, maxMonth),
+          ]),
+        ),
+      ),
+    ]);
   }
 
   Widget _packListTab(List<Invoice> selected) {

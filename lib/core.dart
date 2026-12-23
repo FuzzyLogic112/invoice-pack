@@ -289,3 +289,48 @@ List<Invoice> sampleInvoices() {
     s('s10', '2611200000001010', '2026-12-12', '示例餐饮', 96.00, '餐饮'),
   ];
 }
+
+/// 按销售方/文本关键词猜类别（OCR 与截图导入用），猜不中归其他。
+String guessCategory(String text) {
+  const rules = <String, List<String>>{
+    '住宿': ['酒店', '宾馆', '民宿', '旅馆', '客栈', '住宿'],
+    '餐饮': ['餐饮', '餐厅', '饭店', '火锅', '咖啡', '奶茶', '食品', '小吃', '食堂'],
+    '交通': ['打车', '出租', '滴滴', '高铁', '铁路', '航空', '机票', '客运', '地铁', '公交', '加油', '停车', '过路'],
+    '差旅': ['旅行', '旅游', '票务', '行程单'],
+    '办公': ['办公', '文具', '打印', '快递', '物流', '电脑', '软件', '通讯', '电信', '移动', '联通'],
+  };
+  for (final entry in rules.entries) {
+    if (entry.value.any(text.contains)) return entry.key;
+  }
+  return '其他';
+}
+
+class Stats {
+  final int totalCents;
+  final int count;
+  final Map<String, int> byCategory;
+  final Map<String, int> byMonth;
+  final Map<InvoiceStatus, int> byStatusCents;
+  final Map<InvoiceStatus, int> byStatusCount;
+  final int duplicateCount;
+  const Stats(this.totalCents, this.count, this.byCategory, this.byMonth,
+      this.byStatusCents, this.byStatusCount, this.duplicateCount);
+}
+
+Stats computeStats(List<Invoice> invoices) {
+  final byCategory = <String, int>{};
+  final byMonth = <String, int>{};
+  final byStatusCents = <InvoiceStatus, int>{};
+  final byStatusCount = <InvoiceStatus, int>{};
+  var total = 0;
+  for (final i in invoices) {
+    total += i.amountCents;
+    byCategory[i.category] = (byCategory[i.category] ?? 0) + i.amountCents;
+    final month = i.date.length >= 7 ? i.date.substring(0, 7) : '未知日期';
+    byMonth[month] = (byMonth[month] ?? 0) + i.amountCents;
+    byStatusCents[i.status] = (byStatusCents[i.status] ?? 0) + i.amountCents;
+    byStatusCount[i.status] = (byStatusCount[i.status] ?? 0) + 1;
+  }
+  return Stats(total, invoices.length, byCategory, byMonth, byStatusCents,
+      byStatusCount, findDuplicates(invoices).length);
+}

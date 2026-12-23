@@ -179,4 +179,21 @@ void main() {
       expect(p.seller, contains('示例（南昌）餐饮'));
     });
   });
+
+  group('第5轮 OCR类别猜测与统计', () {
+    test('按销售方猜类别', () {
+      expect(guessCategory('江西示例酒店管理有限公司'), '住宿');
+      expect(guessCategory('示例餐饮有限公司'), '餐饮');
+      expect(guessCategory('滴滴出行'), '交通');
+      expect(guessCategory('某未知公司'), '其他');
+    });
+    test('统计汇总', () {
+      final stats = computeStats(sampleInvoices());
+      expect(stats.count, 10);
+      expect(stats.totalCents, 254950);
+      expect(stats.byCategory['住宿'], 90000);
+      expect(stats.byMonth['2026-12'], 254950);
+      expect(stats.duplicateCount, 0);
+    });
+  });
 }
