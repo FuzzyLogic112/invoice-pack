@@ -334,3 +334,34 @@ Stats computeStats(List<Invoice> invoices) {
   return Stats(total, invoices.length, byCategory, byMonth, byStatusCents,
       byStatusCount, findDuplicates(invoices).length);
 }
+
+/// 图片上传校验：格式（按文件头魔数，不信扩展名）与大小。
+/// 返回 null 表示通过，否则返回给用户看的拒绝原因。
+const int maxImageBytes = 20 * 1024 * 1024; // 20MB
+
+String? validateImageBytes(List<int> bytes) {
+  if (bytes.isEmpty) return '文件是空的';
+  if (bytes.length > maxImageBytes) {
+    return '图片 ${(bytes.length / 1024 / 1024).toStringAsFixed(1)}MB，超过 20MB 上限，请压缩后重试';
+  }
+  bool startsWith(List<int> sig, [int offset = 0]) {
+    if (bytes.length < offset + sig.length) return false;
+    for (var i = 0; i < sig.length; i++) {
+      if (bytes[offset + i] != sig[i]) return false;
+    }
+    return true;
+  }
+
+  final isJpeg = startsWith([0xFF, 0xD8, 0xFF]);
+  final isPng = startsWith([0x89, 0x50, 0x4E, 0x47]);
+  final isWebp = startsWith([0x52, 0x49, 0x46, 0x46]) &&
+      startsWith([0x57, 0x45, 0x42, 0x50], 8);
+  if (isJpeg || isPng || isWebp) return null;
+  if (startsWith([0x47, 0x49, 0x46])) return 'GIF 不支持，请转成 JPG/PNG 截图';
+  if (startsWith([0x42, 0x4D])) return 'BMP 不支持，请转成 JPG/PNG';
+  if (bytes.length > 12 &&
+      String.fromCharCodes(bytes.sublist(4, 8)) == 'ftyp') {
+    return 'HEIC/HEIF 不支持，请在相册里转成 JPG 后再选';
+  }
+  return '不是可识别的图片文件（仅支持 JPG/PNG/WebP）';
+}

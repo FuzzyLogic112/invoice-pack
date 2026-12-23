@@ -196,4 +196,32 @@ void main() {
       expect(stats.duplicateCount, 0);
     });
   });
+
+  group('第6轮 图片上传校验', () {
+    test('正常 JPG/PNG/WebP 文件头通过', () {
+      expect(validateImageBytes([0xFF, 0xD8, 0xFF, 0xE0, 1, 2]), isNull);
+      expect(validateImageBytes([0x89, 0x50, 0x4E, 0x47, 1, 2]), isNull);
+      expect(
+          validateImageBytes(
+              [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]),
+          isNull);
+    });
+    test('GIF/BMP/HEIC 被拒并说明', () {
+      expect(validateImageBytes([0x47, 0x49, 0x46, 0x38]), contains('GIF'));
+      expect(validateImageBytes([0x42, 0x4D, 1, 2]), contains('BMP'));
+      expect(
+          validateImageBytes(
+              [0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63, 0]),
+          contains('HEIC'));
+    });
+    test('空文件与文本伪装被拒', () {
+      expect(validateImageBytes([]), contains('空'));
+      expect(validateImageBytes('发票号码:123'.codeUnits), contains('不是可识别'));
+    });
+    test('超 20MB 被拒', () {
+      final big = List<int>.filled(maxImageBytes + 1, 0);
+      big[0] = 0xFF; big[1] = 0xD8; big[2] = 0xFF;
+      expect(validateImageBytes(big), contains('20MB'));
+    });
+  });
 }

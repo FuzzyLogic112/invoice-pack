@@ -194,7 +194,14 @@ class _HomePageState extends State<HomePage> {
     );
     if (result == null) return;
     var added = 0, failed = 0;
+    final rejected = <String>[];
     for (final file in result.files) {
+      final problem = validateImageBytes(file.bytes ?? const []);
+      if (problem != null) {
+        rejected.add('${file.name}：$problem');
+        failed++;
+        continue;
+      }
       try {
         if (file.extension?.toLowerCase() == 'pdf') {
           final doc = await PdfDocument.openData(file.bytes!);
@@ -295,7 +302,14 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     var added = 0, failed = 0;
+    final rejected = <String>[];
     for (final file in result.files) {
+      final problem = validateImageBytes(file.bytes ?? const []);
+      if (problem != null) {
+        rejected.add('${file.name}：$problem');
+        failed++;
+        continue;
+      }
       try {
         final text = await recognizeImageText(file.bytes!, file.name);
         if (text == null || text.trim().isEmpty) {
@@ -328,7 +342,9 @@ class _HomePageState extends State<HomePage> {
     }
     setState(() {});
     _save();
-    _toast('OCR 识别添加 $added 张${failed > 0 ? '，$failed 张未识别出文字' : ''}');
+    _toast(rejected.isNotEmpty
+        ? '添加 $added 张；拒绝 ${rejected.length} 张：${rejected.first}'
+        : 'OCR 识别添加 $added 张${failed > 0 ? '，$failed 张未识别出文字' : ''}');
   }
 
   Future<void> _pasteInvoice() async {
