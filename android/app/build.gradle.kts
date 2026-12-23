@@ -35,6 +35,9 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // ML Kit 等原生库与 R8 混淆不兼容，关闭压缩保证可构建
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }
