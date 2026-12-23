@@ -25,7 +25,10 @@ jobs:
         with:
           name: invoice-pack-apk
           path: build/app/outputs/flutter-apk/app-release.apk
-      - if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: build/app/outputs/flutter-apk/app-release.apk
+      - name: Attach APK to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          if [ "${{ github.ref_type }}" != "tag" ]; then TAG="v1.2.0"; fi
+          gh release upload "$TAG" build/app/outputs/flutter-apk/app-release.apk --clobber
