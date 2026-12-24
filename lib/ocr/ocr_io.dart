@@ -8,16 +8,21 @@ import 'package:path_provider/path_provider.dart';
 Future<String?> recognizeImageText(Uint8List bytes, String fileName) async {
   if (!Platform.isAndroid && !Platform.isIOS) return null;
   final dir = await getTemporaryDirectory();
-  final file = File('${dir.path}/ocr_$fileName');
+  final safeName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+  final stamp = DateTime.now().microsecondsSinceEpoch;
+  final file = File('${dir.path}/ocr_${stamp}_$safeName');
   await file.writeAsBytes(bytes, flush: true);
-  final recognizer =
-      TextRecognizer(script: TextRecognitionScript.chinese);
+  final recognizer = TextRecognizer(script: TextRecognitionScript.chinese);
   try {
-    final result =
-        await recognizer.processImage(InputImage.fromFile(file));
+    final result = await recognizer.processImage(InputImage.fromFile(file));
     return result.text;
   } finally {
     await recognizer.close();
+    if (await file.exists()) {
+      try {
+        await file.delete();
+      } catch (_) {}
+    }
   }
 }
 

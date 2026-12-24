@@ -43,8 +43,9 @@ class InvoicePackApp extends StatelessWidget {
           primaryContainer: Color(0xFFDCEBF6),
           onPrimaryContainer: Color(0xFF3E7CB1),
         ),
+        fontFamily: 'NotoSansSC',
         fontFamilyFallback: const [
-          '-apple-system', 'SF Pro Text', 'PingFang SC',
+          'NotoSansSC', '-apple-system', 'SF Pro Text', 'PingFang SC',
           'Microsoft YaHei', 'sans-serif'
         ],
         appBarTheme: const AppBarTheme(
@@ -57,7 +58,8 @@ class InvoicePackApp extends StatelessWidget {
             fontSize: 28,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.4,
-            fontFamilyFallback: ['PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+            fontFamily: 'NotoSansSC',
+            fontFamilyFallback: ['NotoSansSC', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
           ),
         ),
         cardTheme: CardThemeData(
@@ -78,8 +80,10 @@ class InvoicePackApp extends StatelessWidget {
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12)),
             minimumSize: const Size(0, 48),
-            textStyle:
-                const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            textStyle: const TextStyle(
+                fontFamily: 'NotoSansSC',
+                fontSize: 16,
+                fontWeight: FontWeight.w600),
           ),
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
@@ -90,14 +94,17 @@ class InvoicePackApp extends StatelessWidget {
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12)),
             minimumSize: const Size(0, 48),
+            textStyle: const TextStyle(fontFamily: 'NotoSansSC'),
           ),
         ),
         navigationBarTheme: const NavigationBarThemeData(
           backgroundColor: Color(0xCCF4F8FC),
           indicatorColor: Color(0xFFDCEBF6),
           elevation: 0,
-          labelTextStyle: WidgetStatePropertyAll(
-              TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+          labelTextStyle: WidgetStatePropertyAll(TextStyle(
+              fontFamily: 'NotoSansSC',
+              fontSize: 11,
+              fontWeight: FontWeight.w500)),
         ),
         chipTheme: ChipThemeData(
           shape: RoundedRectangleBorder(
@@ -105,7 +112,11 @@ class InvoicePackApp extends StatelessWidget {
           side: BorderSide.none,
           backgroundColor: const Color(0x8CFFFFFF),
           selectedColor: const Color(0xFF3E7CB1),
-          labelStyle: const TextStyle(fontSize: 14),
+          checkmarkColor: Colors.white,
+          labelStyle: const TextStyle(
+              fontFamily: 'NotoSansSC', fontSize: 14, color: Color(0xFF22303C)),
+          secondaryLabelStyle: const TextStyle(
+              fontFamily: 'NotoSansSC', fontSize: 14, color: Colors.white),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
@@ -177,12 +188,26 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _toast(String msg) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(msg)));
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  String get _newId =>
-      DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+  String get _newId => generateInvoiceId();
+
+  String _buildParsedNote(ParsedInvoice parsed, {String prefix = ''}) {
+    final parts = <String>[];
+    if (parsed.isRedLetter || parsed.amountCents < 0) {
+      parts.add('红字冲红（不参与凑票）');
+    }
+    if (parsed.missing.isNotEmpty) {
+      parts.add('$prefix待补：${parsed.missing.join('、')}');
+    } else if (prefix.isNotEmpty) {
+      parts.add('${prefix.trim()}，请核对');
+    }
+    return parts.join('；');
+  }
 
   // ---------- 导入 ----------
   Future<void> _importFiles() async {
@@ -196,22 +221,28 @@ class _HomePageState extends State<HomePage> {
     var added = 0, failed = 0;
     final rejected = <String>[];
     for (final file in result.files) {
-      final problem = validateImageBytes(file.bytes ?? const []);
+      final bytes = file.bytes ?? const <int>[];
+      final ext = file.extension?.toLowerCase() ?? '';
+      final problem = validateDocumentBytes(bytes, ext);
       if (problem != null) {
         rejected.add('${file.name}：$problem');
         failed++;
         continue;
       }
       try {
-        if (file.extension?.toLowerCase() == 'pdf') {
+        if (ext == 'pdf') {
           final doc = await PdfDocument.openData(file.bytes!);
           final buf = StringBuffer();
-          for (final page in doc.pages) {
-            final text = await page.loadText();
-            buf.writeln(text?.fullText ?? '');
+          try {
+            for (final page in doc.pages) {
+              final text = await page.loadText();
+              buf.writeln(text?.fullText ?? '');
+            }
+          } finally {
+            await doc.dispose();
           }
-          await doc.dispose();
-          final parsed = parseInvoiceText(buf.toString());
+          final rawText = buf.toString();
+          final parsed = parseInvoiceText(rawText);
           invoices.insert(
               0,
               Invoice(
@@ -223,17 +254,24 @@ class _HomePageState extends State<HomePage> {
                 buyer: parsed.buyer,
                 amountCents: parsed.amountCents,
                 taxCents: parsed.taxCents,
+                category: guessCategory('${parsed.seller} $rawText'),
                 source: 'PDF',
                 fileName: file.name,
-                note: parsed.missing.isEmpty
-                    ? ''
-                    : '待补：${parsed.missing.join('、')}',
+                note: _buildParsedNote(parsed),
               ));
           added++;
         } else {
           final text = utf8.decode(file.bytes!, allowMalformed: true);
-          if (file.extension?.toLowerCase() == 'csv') {
-            added += _importCsv(text);
+          if (ext == 'csv') {
+            final imported = importInvoicesFromCsv(
+              text,
+              allowedCategories: categories,
+              nextId: () => _newId,
+            );
+            for (final inv in imported) {
+              invoices.insert(0, inv);
+            }
+            added += imported.length;
           } else {
             final parsed = parseInvoiceText(text);
             invoices.insert(
@@ -247,8 +285,10 @@ class _HomePageState extends State<HomePage> {
                   buyer: parsed.buyer,
                   amountCents: parsed.amountCents,
                   taxCents: parsed.taxCents,
+                  category: guessCategory('${parsed.seller} $text'),
                   source: '文本',
                   fileName: file.name,
+                  note: _buildParsedNote(parsed),
                 ));
             added++;
           }
@@ -259,48 +299,22 @@ class _HomePageState extends State<HomePage> {
     }
     setState(() {});
     _save();
-    _toast('导入 $added 张${failed > 0 ? '，$failed 个文件解析失败' : ''}');
+    _toast(rejected.isNotEmpty
+        ? '导入 $added 张；拒绝 ${rejected.length} 个：${rejected.first}'
+        : '导入 $added 张${failed > 0 ? '，$failed 个文件解析失败' : ''}');
   }
-
-  int _importCsv(String text) {
-    final lines = text.split(RegExp(r'\r?\n')).where((l) => l.trim().isNotEmpty);
-    var count = 0;
-    for (final line in lines.skip(1)) {
-      final cells = line.split(',');
-      if (cells.length < 6) continue;
-      invoices.insert(
-          0,
-          Invoice(
-            id: _newId,
-            number: cells[0].trim(),
-            code: cells[1].trim(),
-            date: cells[2].trim(),
-            seller: cells[3].trim(),
-            buyer: cells[4].trim(),
-            amountCents: parseYuanToCents(cells[5]),
-            taxCents: cells.length > 6 ? parseYuanToCents(cells[6]) : 0,
-            category: cells.length > 7 && categories.contains(cells[7].trim())
-                ? cells[7].trim()
-                : '其他',
-            source: 'CSV',
-          ));
-      count++;
-    }
-    return count;
-  }
-
 
   Future<void> _importImages() async {
+    if (!ocrSupported) {
+      _toast('OCR 识别在 Android/iOS 上可用；当前平台请粘贴发票文本或导入 PDF');
+      return;
+    }
     final result = await FilePicker.platform.pickFiles(
       allowMultiple: true,
       type: FileType.image,
       withData: true,
     );
     if (result == null) return;
-    if (!ocrSupported) {
-      _toast('OCR 识别在 Android/iOS 上可用；当前平台请粘贴发票文本或导入 PDF');
-      return;
-    }
     var added = 0, failed = 0;
     final rejected = <String>[];
     for (final file in result.files) {
@@ -331,9 +345,7 @@ class _HomePageState extends State<HomePage> {
               category: guessCategory('${parsed.seller} $text'),
               source: 'OCR拍照/截图',
               fileName: file.name,
-              note: parsed.missing.isEmpty
-                  ? 'OCR 识别，请核对'
-                  : 'OCR 识别待补：${parsed.missing.join('、')}',
+              note: _buildParsedNote(parsed, prefix: 'OCR 识别'),
             ));
         added++;
       } catch (_) {
@@ -371,8 +383,10 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
     );
-    if (ok != true || controller.text.trim().isEmpty) return;
-    final parsed = parseInvoiceText(controller.text);
+    final rawText = controller.text;
+    controller.dispose();
+    if (ok != true || rawText.trim().isEmpty) return;
+    final parsed = parseInvoiceText(rawText);
     setState(() {
       invoices.insert(
           0,
@@ -385,14 +399,14 @@ class _HomePageState extends State<HomePage> {
             buyer: parsed.buyer,
             amountCents: parsed.amountCents,
             taxCents: parsed.taxCents,
+            category: guessCategory('${parsed.seller} $rawText'),
             source: '粘贴',
-            note:
-                parsed.missing.isEmpty ? '' : '待补：${parsed.missing.join('、')}',
+            note: _buildParsedNote(parsed),
           ));
     });
     _save();
     _toast(parsed.missing.isEmpty
-        ? '已添加，字段齐全'
+        ? (parsed.isRedLetter ? '已添加红字冲红发票（不参与凑票）' : '已添加，字段齐全')
         : '已添加，待补：${parsed.missing.join('、')}');
   }
 
@@ -493,7 +507,8 @@ class _HomePageState extends State<HomePage> {
     }
     final pool = invoices
         .where((i) =>
-            i.status != InvoiceStatus.reimbursed &&
+            i.status == InvoiceStatus.unused &&
+            i.amountCents > 0 &&
             (packCategory == null || i.category == packCategory))
         .toList();
     setState(() => packResult = packInvoices(pool, target, allowOver: allowOver));
@@ -509,6 +524,7 @@ class _HomePageState extends State<HomePage> {
               ? i.copyWith(status: InvoiceStatus.selected)
               : i)
           .toList();
+      packResult = null;
     });
     _save();
     _toast('已选入报销包，共 ${fmtYuan(result.totalCents)}');
@@ -520,6 +536,23 @@ class _HomePageState extends State<HomePage> {
     _toast('$label CSV 已复制，可粘贴到 Excel');
   }
 
+  Future<(pw.Font, pw.Font)> _loadPdfFontsOfflineFirst() async {
+    try {
+      final data = await rootBundle.load('assets/fonts/NotoSansSC-Regular.ttf');
+      final font = pw.Font.ttf(data);
+      return (font, font);
+    } catch (_) {
+      // 回退到在线字体
+    }
+    try {
+      final regular = await PdfGoogleFonts.notoSansSCRegular();
+      final bold = await PdfGoogleFonts.notoSansSCBold();
+      return (regular, bold);
+    } catch (_) {
+      return (pw.Font.helvetica(), pw.Font.helveticaBold());
+    }
+  }
+
   Future<void> _printPack() async {
     final selected =
         invoices.where((i) => i.status == InvoiceStatus.selected).toList();
@@ -527,30 +560,32 @@ class _HomePageState extends State<HomePage> {
       _toast('报销包是空的，先去凑票');
       return;
     }
-    final font = await PdfGoogleFonts.notoSansSCRegular();
-    final bold = await PdfGoogleFonts.notoSansSCBold();
-    final doc = pw.Document();
-    final total = selected.fold(0, (s, i) => s + i.amountCents);
-    doc.addPage(pw.MultiPage(
-      build: (ctx) => [
-        pw.Text('报销发票清单',
-            style: pw.TextStyle(font: bold, fontSize: 20)),
-        pw.SizedBox(height: 8),
-        pw.Text('共 ${selected.length} 张 · 合计 ${fmtYuan(total)}',
-            style: pw.TextStyle(font: font, fontSize: 12)),
-        pw.SizedBox(height: 16),
-        pw.TableHelper.fromTextArray(
-          headerStyle: pw.TextStyle(font: bold, fontSize: 10),
-          cellStyle: pw.TextStyle(font: font, fontSize: 10),
-          headers: ['发票号码', '开票日期', '销售方', '类别', '金额'],
-          data: [
-            for (final i in selected)
-              [i.number, i.date, i.seller, i.category, fmtYuan(i.amountCents)],
-          ],
-        ),
-      ],
-    ));
-    await Printing.layoutPdf(onLayout: (_) async => doc.save());
+    try {
+      final (font, bold) = await _loadPdfFontsOfflineFirst();
+      final doc = pw.Document();
+      final total = selected.fold(0, (s, i) => s + i.amountCents);
+      doc.addPage(pw.MultiPage(
+        build: (ctx) => [
+          pw.Text('报销发票清单', style: pw.TextStyle(font: bold, fontSize: 20)),
+          pw.SizedBox(height: 8),
+          pw.Text('共 ${selected.length} 张 · 合计 ${fmtYuan(total)}',
+              style: pw.TextStyle(font: font, fontSize: 12)),
+          pw.SizedBox(height: 16),
+          pw.TableHelper.fromTextArray(
+            headerStyle: pw.TextStyle(font: bold, fontSize: 10),
+            cellStyle: pw.TextStyle(font: font, fontSize: 10),
+            headers: ['发票号码', '开票日期', '销售方', '类别', '金额'],
+            data: [
+              for (final i in selected)
+                [i.number, i.date, i.seller, i.category, fmtYuan(i.amountCents)],
+            ],
+          ),
+        ],
+      ));
+      await Printing.layoutPdf(onLayout: (_) async => doc.save());
+    } catch (e) {
+      _toast('生成报销清单 PDF 失败：$e');
+    }
   }
 
   // ---------- UI ----------
@@ -716,9 +751,15 @@ class _HomePageState extends State<HomePage> {
         Card(
           child: ListTile(
             title: Text('未报销 ${unused.length} 张 · ${fmtYuan(totalUnused)}'),
-            subtitle: Text(dupNumbers.isEmpty
-                ? '数据只存在本设备，不上传。示例发票可长按删除。'
-                : '警告：${dupNumbers.length} 个发票号码重复，谨防重复报销'),
+            subtitle: Text(
+              dupNumbers.isEmpty
+                  ? '数据只存在本设备，不上传。示例发票可长按删除。'
+                  : '警告：${dupNumbers.length} 个发票号码重复，谨防重复报销',
+              style: dupNumbers.isEmpty
+                  ? null
+                  : const TextStyle(
+                      color: Color(0xFFB3261E), fontWeight: FontWeight.w600),
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -731,13 +772,44 @@ class _HomePageState extends State<HomePage> {
         for (final inv in invoices)
           Card(
             child: ListTile(
-              leading: CircleAvatar(backgroundColor: const Color(0xFFDCEBF6), foregroundColor: const Color(0xFF3E7CB1), child: Text(inv.category.characters.first)),
+              onLongPress: () async {
+                final del = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('删除发票'),
+                    content: Text(
+                        '确认删除「${inv.seller.isEmpty ? '未填销售方' : inv.seller} · ${fmtYuan(inv.amountCents)}」？'),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('取消')),
+                      FilledButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: const Text('删除')),
+                    ],
+                  ),
+                );
+                if (del == true) {
+                  setState(() {
+                    invoices.removeWhere((i) => i.id == inv.id);
+                    packResult = null;
+                  });
+                  _save();
+                }
+              },
+              leading: CircleAvatar(
+                backgroundColor: const Color(0xFFDCEBF6),
+                foregroundColor: const Color(0xFF3E7CB1),
+                child: Text(inv.category.characters.first),
+              ),
               title: Text(
                   '${inv.seller.isEmpty ? '未填销售方' : inv.seller} · ${fmtYuan(inv.amountCents)}'),
               subtitle: Text([
                 if (inv.date.isNotEmpty) inv.date,
                 if (inv.number.isNotEmpty) '号码 ${inv.number}',
                 inv.source,
+                if (inv.status == InvoiceStatus.selected) '已选入报销包',
+                if (inv.status == InvoiceStatus.reimbursed) '已报销',
                 if (dupNumbers.contains(inv.number)) '号码重复',
                 if (inv.note.isNotEmpty) inv.note,
               ].join(' · ')),
@@ -807,7 +879,8 @@ class _HomePageState extends State<HomePage> {
                   FilledButton(
                       onPressed: _runPack, child: const Text('开始凑票')),
                 ]),
-                Wrap(spacing: 8, children: [
+                const SizedBox(height: 12),
+                Wrap(spacing: 8, runSpacing: 8, children: [
                   ChoiceChip(
                     label: const Text('全部类别'),
                     selected: packCategory == null,
@@ -864,7 +937,7 @@ class _HomePageState extends State<HomePage> {
       ..sort((a, b) => b.key.compareTo(a.key));
     final maxMonth = stats.byMonth.values.fold(0, (a, b) => a > b ? a : b);
     Widget bar(String label, int cents, int max) {
-      final ratio = max == 0 ? 0.0 : cents / max;
+      final ratio = max <= 0 ? 0.0 : (cents / max).clamp(0.0, 1.0);
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -948,7 +1021,7 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         const SizedBox(height: 8),
-        Wrap(spacing: 8, children: [
+        Wrap(spacing: 8, runSpacing: 8, children: [
           FilledButton.icon(
             onPressed: _printPack,
             icon: const Icon(Icons.print),

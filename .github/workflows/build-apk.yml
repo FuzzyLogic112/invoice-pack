@@ -1,6 +1,11 @@
 name: Build APK
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional existing GitHub release tag to attach APK to (leave blank to upload artifact only)'
+        required: false
+        default: ''
   push:
     tags: ['v*']
 permissions:
@@ -19,6 +24,7 @@ jobs:
           channel: stable
           flutter-version: 3.38.5
       - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
@@ -26,9 +32,13 @@ jobs:
           name: invoice-pack-apk
           path: build/app/outputs/flutter-apk/app-release.apk
       - name: Attach APK to release
+        if: ${{ startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="${{ github.ref_name }}"
-          if [ "${{ github.ref_type }}" != "tag" ]; then TAG="v1.2.0"; fi
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG="${{ github.event.inputs.release_tag }}"
+          fi
           gh release upload "$TAG" build/app/outputs/flutter-apk/app-release.apk --clobber
