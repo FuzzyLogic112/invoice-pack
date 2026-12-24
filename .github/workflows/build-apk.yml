@@ -1,9 +1,9 @@
-name: Build APK
+name: Build APK & Web Release
 on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Optional existing GitHub release tag to attach APK to (leave blank to upload artifact only)'
+        description: 'Optional GitHub release tag to create/update (leave blank to upload artifacts only)'
         required: false
         default: ''
   push:
@@ -27,18 +27,32 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build apk --release
+      - run: flutter build web --release --no-web-resources-cdn
+      - name: Package Web zip
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          elif [ -n "${{ github.event.inputs.release_tag }}" ]; then
+            TAG="${{ github.event.inputs.release_tag }}"
+          else
+            TAG="dev"
+          fi
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/app-release.apk
+          (cd build && zip -r "../dist/invoice-pack-web-${TAG}.zip" web)
+          echo "WEB_ZIP=dist/invoice-pack-web-${TAG}.zip" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=${TAG}" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
-          name: invoice-pack-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
-      - name: Attach APK to release
+          name: invoice-pack-release-assets
+          path: dist/*
+      - name: Create or update GitHub Release
         if: ${{ startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "${{ github.ref_type }}" = "tag" ]; then
-            TAG="${{ github.ref_name }}"
-          else
-            TAG="${{ github.event.inputs.release_tag }}"
+          TAG="${RELEASE_TAG}"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "凑票夹 ${TAG}" --generate-notes
           fi
-          gh release upload "$TAG" build/app/outputs/flutter-apk/app-release.apk --clobber
+          gh release upload "$TAG" dist/app-release.apk "${WEB_ZIP}" --clobber
