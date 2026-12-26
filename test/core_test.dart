@@ -2,6 +2,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:invoice_pack/core.dart';
 
 void main() {
+  test('无关的大额发票不会让小目标退化为贪心解', () {
+    const pool = [
+      Invoice(id: 'a', amountCents: 800),
+      Invoice(id: 'b', amountCents: 600),
+      Invoice(id: 'c', amountCents: 400),
+      Invoice(id: 'large', amountCents: 2000001),
+    ];
+    final result = packInvoices(pool, 1000, allowOver: true);
+    expect(result.totalCents, 1000);
+    expect(result.picked.map((i) => i.id), ['b', 'c']);
+    expect(packInvoices(pool.sublist(3), 1000, allowOver: true).picked, isEmpty);
+  });
+
   test('解析电子发票文本', () {
     const text = '''
 电子发票（普通发票）

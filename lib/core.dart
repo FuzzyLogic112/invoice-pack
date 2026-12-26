@@ -340,6 +340,12 @@ PackResult packInvoices(
     if (deduplicateByNumber && inv.number.isNotEmpty) {
       if (!seenNumbers.add(inv.number)) continue;
     }
+    // 金额均为正。超过目标两倍的票即使单独使用也不如空集，
+    // 不应让它减小 GCD 或把小目标推入贪心降级路径。
+    if (inv.amountCents > targetCents &&
+        (!allowOver || inv.amountCents - targetCents >= targetCents)) {
+      continue;
+    }
     items.add(inv);
   }
   if (items.isEmpty) {
@@ -377,7 +383,7 @@ PackResult packInvoices(
         prev[s + w] = s;
       }
     }
-    if (!allowOver && scaledTarget <= cap && dp[scaledTarget] != -2) break;
+    if (dp[scaledTarget] != -2) break;
   }
 
   var best = 0;
