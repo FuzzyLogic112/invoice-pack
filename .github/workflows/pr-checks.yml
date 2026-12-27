@@ -23,6 +23,8 @@ jobs:
           channel: stable
       - name: Install locked dependencies
         run: |
+          # Use the runner's public registry without changing locked versions or hashes.
+          sed -i 's|https://pub.flutter-io.cn|https://pub.dev|g' pubspec.lock
           flutter pub get --enforce-lockfile
       - name: Analyze and test
         run: |
